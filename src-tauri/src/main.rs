@@ -78,6 +78,21 @@ fn stay_on_desktop(app: &AppHandle) {
     }
 }
 
+/// Makes macOS treat the widget as part of the desktop: "Show Desktop" and Mission Control leave
+/// it in place, it is on every space, and "Hide Others" doesn't hide it.
+#[cfg(target_os = "macos")]
+fn stay_on_desktop(app: &AppHandle) {
+    use objc2_app_kit::{NSNormalWindowLevel, NSWindow, NSWindowCollectionBehavior as Behavior};
+    if let Some(Ok(pointer)) = app.get_webview_window("main").map(|w| w.ns_window()) {
+        // Setup runs on the main thread, and the widget's window lives as long as the app.
+        let window = unsafe { &*pointer.cast::<NSWindow>() };
+        window.setCollectionBehavior(Behavior::CanJoinAllSpaces | Behavior::Stationary | Behavior::IgnoresCycle);
+        window.setCanHide(false);
+        // Behind normal windows. The setting in tauri.conf.json is lost when the window is created.
+        window.setLevel(NSNormalWindowLevel - 1);
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         // Opening the app again brings back a hidden widget.
@@ -122,7 +137,7 @@ fn main() {
                 })
                 .build(app)?;
 
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             stay_on_desktop(app.handle());
             show(app.handle());
 
