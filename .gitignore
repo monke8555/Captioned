@@ -2,3 +2,16 @@ node_modules/
 src-tauri/target/
 src-tauri/gen/
 .DS_Store
+
+# Server
+.wrangler/
+.dev.vars
+
+# Android
+android/.gradle/
+android/**/build/
+android/local.properties
+android/key/
+
+# Key that signs desktop updates
+src-tauri/key/

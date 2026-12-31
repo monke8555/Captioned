@@ -25,7 +25,14 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' https://en.wikipedia.org https://*.wikimedia.org; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' https://en.wikipedia.org https://*.wikimedia.org; connect-src 'self' ipc: http://ipc.localhost https://captioned.omerhijazi.workers.dev"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQzODkyOEVGMkQ5RDM0RjYKUldUMk5KMHQ3eWlKUTlITXg4NVIzc3k3Q0dxMEVYSlJCTFdqYXRaYlQ1ZXVoR3U0YWkyWnF0dUwK",
+      "endpoints": ["https://github.com/monke8555/Captioned/releases/latest/download/latest.json"],
+      "windows": { "installMode": "quiet" }
     }
   },
   "bundle": {

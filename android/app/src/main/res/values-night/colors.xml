@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#202122</color>
+    <color name="frame">#54595d</color>
+    <color name="ink">#eaecf0</color>
+    <color name="quiet">#a2a9b1</color>
+    <color name="link">#88a3e8</color>
+    <color name="mat">#101418</color>
+</resources>

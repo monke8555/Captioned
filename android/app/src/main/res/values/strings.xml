@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about">A Wikipedia picture with its accidentally profound caption, new every day</string>
+    <string name="like">Like</string>
+    <string name="dislike">Dislike</string>
+    <string name="save">Save for later</string>
+    <string name="unsave">Remove from saved</string>
+    <string name="back">Previous caption</string>
+    <string name="next">Next caption</string>
+    <string name="problem">The picture didn\'t load. Tap to try again.</string>
+    <string name="add">Add to home screen</string>
+    <string name="ask_updates">Keep Captioned up to date?</string>
+    <string name="ask_updates_why">Android needs your permission once. After that, updates install by themselves.</string>
+    <string name="turn_on">Turn on</string>
+    <string name="not_now">Not now</string>
+    <string name="auto_update">Turn on automatic updates</string>
+    <string name="update_to">Update to %s</string>
+    <string name="saved">Saved</string>
+    <string name="empty">Nothing saved yet. Press the bookmark under a caption to keep it here.</string>
+</resources>

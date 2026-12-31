@@ -1,9 +1,12 @@
-A desktop widget that shows Wikipedia pictures with their accidentally profound captions.
+A widget that shows Wikipedia pictures with their accidentally profound captions.
 
 - 1,742 hand-checked captions, with a new one every day
 - Move to the next one whenever you like
-- Save the ones you love and come back to them
-- Stays on the desktop and remembers its place, its size and what you have seen
+- Like, dislike and save captions
+- The captions now improve by themselves, without a new version
+- Updates itself from now on, on every system
+- GIFs move, also in the Android widget
+- Remembers your place and what you have seen
 - Light and dark, matching your system
 
 **Which file to download**
@@ -13,5 +16,7 @@ A desktop widget that shows Wikipedia pictures with their accidentally profound 
 | Windows | `x64-setup.exe` |
 | Mac (Apple silicon and Intel) | `universal.dmg` |
 | Linux | `amd64.deb`, or `amd64.AppImage` for any distribution |
+| Android 8 or newer | `android.apk` |
+| iPhone | `Captioned.js`, with the free app Scriptable: [how to add it](https://github.com/monke8555/Captioned#iphone) |
 
-Windows and Mac warn you the first time because the app isn't signed with a paid certificate. See [how to open it](https://github.com/monke8555/Captioned#installing-it).
+Windows, Mac and Android warn you the first time because the app doesn't come from a store. See [how to open it](https://github.com/monke8555/Captioned#installing-it).

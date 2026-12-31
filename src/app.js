@@ -1,28 +1,44 @@
-import { Deck, idOf, parseCsv } from "./captions.js";
+import { Deck, idFinder, parseCsv } from "./captions.js";
+import { Reactions, fetchList } from "./sync.js";
 
 const { store, opener, window: win } = window.__TAURI__;
 const $ = (id) => document.getElementById(id);
 const openPage = (url) => opener.openUrl(url);
 
-const captions = parseCsv(await (await fetch("captions.csv")).text());
+const shipped = parseCsv(await (await fetch("captions.csv")).text());
 // Saves itself to captioned.json in the app's data folder shortly after each change.
 const disk = await store.load("captioned.json", { autoSave: 100, defaults: {} });
-const deck = new Deck(captions, await disk.get("deck"));
-// Saved captions are kept whole, so they outlive any change to the CSV. Newest first.
-let saved = (await disk.get("saved")) ?? [];
+// The newest list from the server. Until there is one, the captions that came with the app are used.
+const listDisk = await store.load("captions.json", { autoSave: 100, defaults: {} });
+let list = await listDisk.get("list");
 
-const isSaved = (c) => saved.some((s) => idOf(s) === idOf(c));
+const findId = idFinder(shipped);
+const place = await disk.get("deck");
+if (place) place.history = place.history.map(findId);
+let deck = new Deck(list?.captions ?? shipped, place);
+// Saved captions are kept whole, so they outlive any change to the list. Newest first.
+let saved = ((await disk.get("saved")) ?? []).map((c) => ({ ...c, id: c.id ?? findId(`${c.caption}|${c.image_link}`) }));
+
+const isSaved = (id) => saved.some((s) => s.id === id);
+const reactions = new Reactions(await disk.get("reactions"), isSaved, (state) => disk.set("reactions", state));
 
 function toggleSaved(c) {
-  saved = isSaved(c) ? saved.filter((s) => idOf(s) !== idOf(c)) : [c, ...saved];
+  saved = isSaved(c.id) ? saved.filter((s) => s.id !== c.id) : [c, ...saved];
   disk.set("saved", saved);
+  reactions.changed(c.id);
 }
 
 function paintSave(button, c) {
-  const on = isSaved(c);
+  const on = isSaved(c.id);
   button.setAttribute("aria-pressed", on);
   button.title = on ? "Remove from saved" : "Save for later";
   button.setAttribute("aria-label", button.title);
+}
+
+function paintVotes() {
+  const vote = reactions.voteOf(deck.current.id);
+  $("like").setAttribute("aria-pressed", vote === 1);
+  $("dislike").setAttribute("aria-pressed", vote === -1);
 }
 
 function loadPicture() {
@@ -40,6 +56,7 @@ function show() {
   $("article").textContent = c.article;
   $("back").disabled = !deck.canGoBack;
   paintSave($("save"), c);
+  paintVotes();
   loadPicture();
   disk.set("deck", deck.toJSON());
 }
@@ -55,10 +72,13 @@ $("image").onerror = () => {
 const next = () => { deck.next(); show(); };
 const back = () => { if (deck.canGoBack) { deck.back(); show(); } };
 const save = () => { toggleSaved(deck.current); paintSave($("save"), deck.current); };
+const vote = (v) => { reactions.vote(deck.current.id, v); paintVotes(); };
 
 $("next").onclick = next;
 $("back").onclick = back;
 $("save").onclick = save;
+$("like").onclick = () => vote(1);
+$("dislike").onclick = () => vote(-1);
 $("retry").onclick = loadPicture;
 $("article").onclick = () => openPage(deck.current.article_link);
 $("hide").onclick = () => win.getCurrentWindow().hide();
@@ -101,11 +121,28 @@ addEventListener("keydown", (e) => {
   if (!$("saved").hidden) { if (e.key === "Escape") closeSaved(); return; }
   if (e.key === "ArrowRight") next();
   else if (e.key === "ArrowLeft") back();
-  else if (e.key === "s" && !e.repeat) save();
+  else if (e.repeat) return;
+  else if (e.key === "s") save();
+  else if (e.key === "l") vote(1);
+  else if (e.key === "d") vote(-1);
 });
 addEventListener("contextmenu", (e) => e.preventDefault());
-addEventListener("online", () => { if (!$("problem").hidden) loadPicture(); });
+addEventListener("online", () => { if (!$("problem").hidden) loadPicture(); sync(); });
+
+/** Sends what is waiting and picks up changes to the captions, without losing the place. */
+async function sync() {
+  reactions.send();
+  const newest = await fetchList(list?.version).catch(() => null); // offline: try again later
+  if (!newest) return;
+  list = newest;
+  listDisk.set("list", list);
+  const before = JSON.stringify(deck.current);
+  deck = new Deck(list.captions, deck.toJSON());
+  if (JSON.stringify(deck.current) !== before) show();
+}
 
 deck.newDay(new Date());
 show();
 setInterval(() => { if (deck.newDay(new Date())) show(); }, 60_000);
+sync();
+setInterval(sync, 6 * 60 * 60_000);

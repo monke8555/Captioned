@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#f8f9fa</color>
+    <color name="frame">#a2a9b1</color>
+    <color name="ink">#202122</color>
+    <color name="quiet">#54595d</color>
+    <color name="link">#3366cc</color>
+    <color name="mat">#eaecf0</color>
+    <color name="icon_back">#c8ccd1</color>
+</resources>

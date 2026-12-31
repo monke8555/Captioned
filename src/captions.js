@@ -21,8 +21,11 @@ export function parseCsv(text) {
     .map((r) => Object.fromEntries(head.map((name, i) => [name, r[i]])));
 }
 
-/** Identifies a caption by its content, so editing or reordering the CSV keeps people's place. */
-export const idOf = (c) => `${c.caption}|${c.image_link}`;
+/** Until 1.0.2 captions had no id and were known by their content. Finds the id for one of those. */
+export function idFinder(captions) {
+  const ids = new Map(captions.map((c) => [`${c.caption}|${c.image_link}`, c.id]));
+  return (old) => ids.get(old) ?? old;
+}
 
 /** The local calendar day, so a new caption arrives at the viewer's own midnight. */
 export const dayOf = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
@@ -33,11 +36,11 @@ export const dayOf = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate(
  */
 export class Deck {
   constructor(captions, state, random = Math.random) {
-    this.byId = new Map(captions.map((c) => [idOf(c), c]));
+    this.byId = new Map(captions.map((c) => [c.id, c]));
     this.random = random;
     const saved = state?.history ?? [];
     this.history = saved.filter((id) => this.byId.has(id));
-    // If earlier captions have left the CSV, the positions move back with them.
+    // If earlier captions have left the list, the positions move back with them.
     const place = (i) => saved.slice(0, (i ?? -1) + 1).filter((id) => this.byId.has(id)).length - 1;
     this.at = place(state?.at);
     this.far = Math.max(this.at, place(state?.far));

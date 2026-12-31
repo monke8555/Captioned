@@ -11,6 +11,8 @@ use tauri::{
     AppHandle, Manager, WindowEvent,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_store::StoreExt;
+use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 /// What the widget remembers about its window.
@@ -93,6 +95,39 @@ fn stay_on_desktop(app: &AppHandle) {
     }
 }
 
+const SETTINGS: &str = "settings.json";
+const AUTO_UPDATE: &str = "autoUpdate";
+
+fn auto_update(app: &AppHandle) -> bool {
+    app.store(SETTINGS).ok().and_then(|s| s.get(AUTO_UPDATE)?.as_bool()).unwrap_or(true)
+}
+
+fn set_auto_update(app: &AppHandle, on: bool) {
+    if let Ok(settings) = app.store(SETTINGS) {
+        settings.set(AUTO_UPDATE, on);
+        let _ = settings.save();
+    }
+}
+
+/// Installs a newer version without asking, and starts it. Only updates signed with our key are accepted.
+async fn update(app: &AppHandle) -> tauri_plugin_updater::Result<()> {
+    // A .deb needs an administrator's password, so on Linux only the AppImage updates itself.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("APPIMAGE").is_none() {
+        return Ok(());
+    }
+    // Starting again would bring back a widget that was hidden on purpose.
+    let hidden = app.get_webview_window("main").is_some_and(|w| !w.is_visible().unwrap_or(true));
+    if hidden || !auto_update(app) {
+        return Ok(());
+    }
+    if let Some(update) = app.updater()?.check().await? {
+        update.download_and_install(|_, _| {}, || {}).await?;
+        app.restart(); // on Windows the installer has already done this
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         // Opening the app again brings back a hidden widget.
@@ -100,6 +135,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(REMEMBERED)
@@ -112,8 +148,10 @@ fn main() {
             let toggle_item = MenuItem::with_id(app, "toggle", "Show or hide", true, None::<&str>)?;
             let starts = app.autolaunch().is_enabled().unwrap_or(false);
             let startup = CheckMenuItem::with_id(app, "startup", "Start with computer", true, starts, None::<&str>)?;
+            let updates = auto_update(app.handle());
+            let updates = CheckMenuItem::with_id(app, "updates", "Update automatically", true, updates, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Captioned", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&toggle_item, &startup, &quit])?;
+            let menu = Menu::with_items(app, &[&toggle_item, &startup, &updates, &quit])?;
 
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().expect("icon is bundled").clone())
@@ -126,6 +164,10 @@ fn main() {
                         let auto = app.autolaunch();
                         let _ = if auto.is_enabled().unwrap_or(false) { auto.disable() } else { auto.enable() };
                         let _ = startup.set_checked(auto.is_enabled().unwrap_or(false));
+                    }
+                    "updates" => {
+                        set_auto_update(app, !auto_update(app));
+                        let _ = updates.set_checked(auto_update(app));
                     }
                     "quit" => app.exit(0),
                     _ => {}
@@ -140,6 +182,14 @@ fn main() {
             #[cfg(any(windows, target_os = "macos"))]
             stay_on_desktop(app.handle());
             show(app.handle());
+
+            let handle = app.handle().clone();
+            thread::spawn(move || loop {
+                thread::sleep(Duration::from_secs(10));
+                // Offline or not writable: try again later.
+                let _ = tauri::async_runtime::block_on(update(&handle));
+                thread::sleep(Duration::from_secs(6 * 60 * 60));
+            });
 
             // Written soon after each change, so a shutdown or crash doesn't lose it.
             let handle = app.handle().clone();

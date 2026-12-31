@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Captioned dashboard</title>
+<style>
+:root { color-scheme: light dark; --page:#fff; --panel:#f8f9fa; --line:#c8ccd1; --ink:#202122; --quiet:#54595d; --link:#3366cc; }
+@media (prefers-color-scheme: dark) { :root { --page:#101418; --panel:#202122; --line:#54595d; --ink:#eaecf0; --quiet:#a2a9b1; --link:#88a3e8; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1000px; padding: 0 16px 48px; background: var(--page); color: var(--ink); font: 15px/1.45 Arial, Helvetica, sans-serif; }
+h1 { font-size: 22px; margin: 20px 0 2px; }
+#totals { margin: 0; color: var(--quiet); }
+#bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; background: var(--page); border-bottom: 1px solid var(--line); }
+#search { flex: 1 1 200px; }
+input, select, textarea, button { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 2px; padding: 7px 9px; min-height: 38px; }
+button { background: var(--panel); cursor: pointer; }
+button.main { background: #3366cc; border-color: #3366cc; color: #fff; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+a { color: var(--link); }
+.row { display: grid; grid-template-columns: 96px 1fr auto auto; gap: 4px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 93px; }
+.row img { width: 96px; height: 72px; object-fit: contain; background: var(--panel); }
+.row p { margin: 0; overflow-wrap: anywhere; }
+.row small { color: var(--quiet); }
+.off p, .off img { opacity: .5; }
+.counts { display: grid; grid-template-columns: repeat(3, 62px); text-align: right; font-variant-numeric: tabular-nums; }
+.counts b { display: block; font-size: 17px; }
+.counts span { font-size: 12px; color: var(--quiet); }
+.actions { display: flex; gap: 6px; }
+@media (max-width: 700px) { .row { grid-template-columns: 96px 1fr; } .counts { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); text-align: left; } .actions { grid-column: 1 / -1; } .actions button { flex: 1; } }
+dialog { width: min(520px, calc(100vw - 32px)); padding: 20px; color: var(--ink); background: var(--page); border: 1px solid var(--line); }
+dialog h2 { margin: 0 0 12px; font-size: 18px; }
+label { display: block; margin-bottom: 12px; }
+label :is(input, textarea, select) { display: block; width: 100%; margin-top: 3px; }
+#preview { display: block; max-width: 100%; height: 180px; object-fit: contain; margin: 0 auto 12px; background: var(--panel); }
+#error { color: #d73333; margin: 0 0 12px; }
+form div { display: flex; justify-content: flex-end; gap: 8px; }
+#empty { padding: 32px 0; text-align: center; color: var(--quiet); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Captioned</h1>
+<p id="totals">Loading…</p>
+<div id="bar">
+  <input id="search" type="search" placeholder="Search captions, articles or ids" aria-label="Search">
+  <select id="sort" aria-label="Sort by">
+    <option value="dislikes">Most disliked</option>
+    <option value="likes">Most liked</option>
+    <option value="saves">Most saved</option>
+    <option value="added">Newest</option>
+  </select>
+  <select id="show" aria-label="Show">
+    <option value="all">All captions</option>
+    <option value="on">In the apps</option>
+    <option value="off">Hidden</option>
+  </select>
+  <button id="add" class="main">Add caption</button>
+</div>
+<main id="list"></main>
+<p id="empty" hidden>No captions match.</p>
+
+<dialog id="editor">
+  <form id="form" novalidate>
+    <h2></h2>
+    <img id="preview" alt="" hidden>
+    <label>Caption <textarea name="caption" rows="3" maxlength="500"></textarea></label>
+    <label>Wikipedia article link <input name="article_link" type="url" placeholder="https://en.wikipedia.org/wiki/…"></label>
+    <label>Picture page link <input name="image_source_page" type="url" placeholder="https://commons.wikimedia.org/wiki/File:…"></label>
+    <label>Type <select name="type"><option>caption</option><option>interesting fact</option><option>space</option><option>painting</option><option>original pick</option></select></label>
+    <p id="error" role="alert" hidden></p>
+    <div><button type="button" id="cancel">Cancel</button><button class="main">Save</button></div>
+  </form>
+</dialog>
+
+<template id="row"><div class="row">
+  <img alt="" loading="lazy">
+  <div><p></p><small><a target="_blank" rel="noopener"></a> · <span></span></small></div>
+  <div class="counts"><div><b></b><span>likes</span></div><div><b></b><span>dislikes</span></div><div><b></b><span>saves</span></div></div>
+  <div class="actions"><button>Edit</button><button></button></div>
+</div></template>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let captions = [], editing = null;
+
+async function api(method, path, body) {
+  const r = await fetch("/admin/captions" + path, { method, body: body && JSON.stringify(body) });
+  const data = await r.json().catch(() => ({ error: "The server didn't answer properly. Try again." }));
+  if (!r.ok) throw new Error(data.error);
+  return data;
+}
+
+async function load() {
+  captions = await api("GET", "");
+  render();
+}
+
+function render() {
+  const find = $("search").value.trim().toLowerCase(), sort = $("sort").value, show = $("show").value;
+  const rows = captions
+    .filter((c) => show === "all" || !!c.hidden === (show === "off"))
+    .filter((c) => !find || `${c.caption} ${c.article} ${c.id}`.toLowerCase().includes(find))
+    .sort((a, b) => (sort === "added" ? b.added.localeCompare(a.added) : b[sort] - a[sort]));
+  const sum = (k) => captions.reduce((n, c) => n + c[k], 0).toLocaleString();
+  const off = captions.filter((c) => c.hidden).length;
+  $("totals").textContent = `${(captions.length - off).toLocaleString()} captions in the apps, ${off} hidden. ` +
+    `${sum("likes")} likes, ${sum("dislikes")} dislikes, ${sum("saves")} saves.`;
+  $("empty").hidden = rows.length > 0;
+  $("list").replaceChildren(...rows.map(draw));
+}
+
+function draw(c) {
+  const row = $("row").content.firstElementChild.cloneNode(true);
+  row.classList.toggle("off", !!c.hidden);
+  row.querySelector("img").src = c.image_link.replace(/width=\d+$/, "width=120");
+  row.querySelector("p").textContent = c.caption;
+  const link = row.querySelector("a");
+  link.textContent = c.article;
+  link.href = c.article_link;
+  row.querySelector("small span").textContent = `${c.type} · ${c.id}`;
+  row.querySelectorAll("b").forEach((b, i) => { b.textContent = [c.likes, c.dislikes, c.saves][i]; });
+  const [edit, hide] = row.querySelectorAll("button");
+  edit.onclick = () => openEditor(c);
+  hide.textContent = c.hidden ? "Put back" : "Hide";
+  hide.onclick = async () => {
+    hide.disabled = true;
+    try {
+      await api("PUT", "/" + c.id, { ...c, hidden: !c.hidden });
+      c.hidden = Number(!c.hidden);
+      render();
+    } catch (e) { alert(e.message); hide.disabled = false; }
+  };
+  return row;
+}
+
+/** Finds a size Wikipedia will serve: it refuses sizes larger than the original. */
+async function pictureLink(page) {
+  const file = page.match(/^https:\/\/(?:en\.wikipedia|commons\.wikimedia)\.org\/wiki\/File:([^?#]+)$/)?.[1];
+  if (!file) throw new Error("The picture page should look like https://commons.wikimedia.org/wiki/File:Name.jpg");
+  const name = encodeURIComponent(decodeURIComponent(file).replaceAll(" ", "_"));
+  for (const width of [500, 330, 250, 120]) {
+    const url = `https://en.wikipedia.org/wiki/Special:FilePath/${name}?width=${width}`;
+    const img = new Image();
+    img.src = url;
+    if (await img.decode().then(() => true, () => false)) return url;
+  }
+  throw new Error("That picture didn't load. Check the link.");
+}
+
+const field = (name) => $("form").elements[name];
+
+function openEditor(c) {
+  editing = c;
+  $("form").reset();
+  $("error").hidden = true;
+  $("form").querySelector("h2").textContent = c ? "Edit caption" : "Add caption";
+  if (c) for (const name of ["caption", "article_link", "image_source_page", "type"]) field(name).value = c[name];
+  $("preview").hidden = !c;
+  if (c) $("preview").src = c.image_link;
+  $("editor").showModal();
+}
+
+field("image_source_page").onchange = async () => {
+  $("error").hidden = true;
+  try {
+    $("preview").src = await pictureLink(field("image_source_page").value.trim());
+    $("preview").hidden = false;
+  } catch (e) { $("preview").hidden = true; fail(e); }
+};
+
+function fail(e) { $("error").textContent = e.message; $("error").hidden = false; }
+
+$("form").onsubmit = async (event) => {
+  event.preventDefault();
+  const button = event.submitter, value = (name) => field(name).value.trim();
+  button.disabled = true;
+  try {
+    const article_link = value("article_link"), page = value("image_source_page");
+    const title = article_link.match(/^https:\/\/en\.wikipedia\.org\/wiki\/([^?#]+)/)?.[1];
+    if (!title) throw new Error("The article link should look like https://en.wikipedia.org/wiki/Name");
+    await api(editing ? "PUT" : "POST", editing ? "/" + editing.id : "", {
+      caption: value("caption"), type: value("type"), article_link, image_source_page: page,
+      article: editing?.article_link === article_link ? editing.article : decodeURIComponent(title).replaceAll("_", " "),
+      image_link: editing?.image_source_page === page ? editing.image_link : await pictureLink(page),
+      hidden: !!editing?.hidden,
+    });
+    $("editor").close();
+    await load();
+  } catch (e) { fail(e); }
+  button.disabled = false;
+};
+
+$("cancel").onclick = () => $("editor").close();
+$("add").onclick = () => openEditor(null);
+$("search").oninput = $("sort").onchange = $("show").onchange = render;
+load().catch((e) => { $("totals").textContent = e.message; });
+</script>
+</body>
+</html>
