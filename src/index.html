@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Captioned</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6"/></symbol>
+    <symbol id="i-save" viewBox="0 0 20 20"><path d="M5 3.5h10v13l-5-3.8-5 3.8z"/></symbol>
+    <symbol id="i-hide" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></symbol>
+  </svg>
+
+  <main id="card">
+    <div id="picture" data-tauri-drag-region>
+      <img id="image" alt="" draggable="false" data-tauri-drag-region>
+      <div id="problem" hidden>
+        <p>The picture didn't load. Check your internet connection.</p>
+        <button id="retry" class="text">Try again</button>
+      </div>
+    </div>
+    <p id="caption" tabindex="0"></p>
+    <footer>
+      <button id="article" class="link" title="Open the article on Wikipedia"></button>
+      <button id="open-saved" class="text">View saved</button>
+      <button id="save" class="icon" aria-pressed="false"><svg><use href="#i-save"/></svg></button>
+      <button id="back" class="icon" title="Previous caption" aria-label="Previous caption"><svg><use href="#i-back"/></svg></button>
+      <button id="next" class="icon" title="Next caption" aria-label="Next caption"><svg><use href="#i-next"/></svg></button>
+    </footer>
+  </main>
+
+  <section id="saved" hidden aria-label="Saved captions">
+    <header data-tauri-drag-region>
+      <button id="close-saved" class="icon" title="Back to captions" aria-label="Back to captions"><svg><use href="#i-back"/></svg></button>
+      <h1 data-tauri-drag-region>Saved</h1>
+    </header>
+    <div id="list"></div>
+  </section>
+
+  <button id="hide" class="icon" title="Hide (open it again from the tray icon)" aria-label="Hide Captioned"><svg><use href="#i-hide"/></svg></button>
+
+  <template id="saved-item">
+    <figure>
+      <img alt="" loading="lazy" draggable="false">
+      <figcaption></figcaption>
+      <footer>
+        <button class="link" title="Open the article on Wikipedia"></button>
+        <button class="icon" aria-pressed="true"><svg><use href="#i-save"/></svg></button>
+      </footer>
+    </figure>
+  </template>
+</body>
+</html>

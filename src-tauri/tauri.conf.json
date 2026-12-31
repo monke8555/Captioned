@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Captioned",
+  "version": "../package.json",
+  "identifier": "io.github.monke8555.captioned",
+  "build": { "frontendDist": "../src" },
+  "app": {
+    "withGlobalTauri": true,
+    "macOSPrivateApi": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Captioned",
+        "width": 340,
+        "height": 400,
+        "minWidth": 260,
+        "minHeight": 300,
+        "decorations": false,
+        "resizable": true,
+        "maximizable": false,
+        "skipTaskbar": true,
+        "alwaysOnBottom": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' https://en.wikipedia.org https://*.wikimedia.org; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "app", "dmg", "deb", "appimage"],
+    "category": "Entertainment",
+    "macOS": { "signingIdentity": "-" },
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}

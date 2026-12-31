@@ -1,0 +1,14 @@
+{
+  "identifier": "default",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-hide",
+    "store:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://en.wikipedia.org/*" }, { "url": "https://commons.wikimedia.org/*" }]
+    }
+  ]
+}
