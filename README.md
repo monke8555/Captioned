@@ -29,7 +29,7 @@ The warnings appear because the app isn't signed with a paid certificate.
 | Hide it or bring it back | Click the tray icon (menu bar on Mac) |
 | Start with the computer, or quit | Right-click the tray icon |
 
-The widget sits behind your other windows. Pictures load from Wikipedia, so they need an internet connection.
+The widget sits on the desktop behind your other windows, and remembers its place, its size and which captions you have seen. On Windows it also stays put when you use Show desktop. Pictures load from Wikipedia, so they need an internet connection.
 
 ## Running it from source
 

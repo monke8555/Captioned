@@ -18,6 +18,7 @@
         "decorations": false,
         "resizable": true,
         "maximizable": false,
+        "minimizable": false,
         "skipTaskbar": true,
         "alwaysOnBottom": true,
         "visible": false

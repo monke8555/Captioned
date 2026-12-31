@@ -3,6 +3,8 @@ A desktop widget that shows Wikipedia pictures with their accidentally profound 
 - 1,742 hand-checked captions, with a new one every day
 - Move to the next one whenever you like
 - Save the ones you love and come back to them
+- Stays on the desktop and remembers its place, its size and what you have seen
+- Light and dark, matching your system
 
 **Which file to download**
 

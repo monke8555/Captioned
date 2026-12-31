@@ -1,12 +1,23 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::{
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+    time::Duration,
+};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, WindowEvent,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
-use tauri_plugin_window_state::StateFlags;
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+
+/// What the widget remembers about its window.
+const REMEMBERED: StateFlags = StateFlags::POSITION.union(StateFlags::SIZE);
+
+/// Set when the widget has moved or changed size since that was last written to disk.
+static MOVED: AtomicBool = AtomicBool::new(false);
 
 fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -25,6 +36,48 @@ fn toggle(app: &AppHandle) {
     }
 }
 
+/// Windows' own desktop window, or null while Explorer is restarting.
+#[cfg(windows)]
+fn desktop() -> windows_sys::Win32::Foundation::HWND {
+    use windows_sys::{w, Win32::UI::WindowsAndMessaging::FindWindowW};
+    unsafe { FindWindowW(w!("Progman"), std::ptr::null()) }
+}
+
+/// Puts the widget directly above the desktop, behind every other window.
+#[cfg(windows)]
+fn send_behind(widget: isize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindow, SetWindowPos, GW_HWNDPREV, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+    unsafe {
+        let above = GetWindow(desktop(), GW_HWNDPREV);
+        if above as isize != widget {
+            SetWindowPos(widget as _, above, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+        }
+    }
+}
+
+/// Makes the desktop own the widget, so "Show desktop" and "Minimise all" leave it in place.
+/// Explorer makes a new desktop window when it restarts, so this keeps checking for one.
+#[cfg(windows)]
+fn stay_on_desktop(app: &AppHandle) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowLongPtrW, GWLP_HWNDPARENT};
+    if let Some(Ok(hwnd)) = app.get_webview_window("main").map(|w| w.hwnd()) {
+        let widget = hwnd.0 as isize;
+        let attach = move |owner: isize| unsafe { SetWindowLongPtrW(widget as _, GWLP_HWNDPARENT, owner) };
+        let mut owner = desktop() as isize;
+        attach(owner);
+        thread::spawn(move || loop {
+            thread::sleep(Duration::from_secs(5));
+            let now = desktop() as isize;
+            if now != 0 && now != owner {
+                owner = now;
+                attach(owner);
+            }
+        });
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         // Opening the app again brings back a hidden widget.
@@ -34,7 +87,7 @@ fn main() {
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(
             tauri_plugin_window_state::Builder::default()
-                .with_state_flags(StateFlags::POSITION | StateFlags::SIZE)
+                .with_state_flags(REMEMBERED)
                 .build(),
         )
         .setup(|app| {
@@ -69,16 +122,50 @@ fn main() {
                 })
                 .build(app)?;
 
+            #[cfg(windows)]
+            stay_on_desktop(app.handle());
             show(app.handle());
+
+            // Written soon after each change, so a shutdown or crash doesn't lose it.
+            let handle = app.handle().clone();
+            thread::spawn(move || loop {
+                thread::sleep(Duration::from_secs(1));
+                if MOVED.swap(false, Ordering::Relaxed) {
+                    let _ = handle.save_window_state(REMEMBERED);
+                }
+            });
             Ok(())
         })
-        .on_window_event(|window, event| {
+        .on_window_event(|window, event| match event {
             // Alt+F4 or Cmd+W hides the widget. Quit is in the tray menu.
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 let _ = window.hide();
             }
+            WindowEvent::Moved(_) | WindowEvent::Resized(_) => MOVED.store(true, Ordering::Relaxed),
+            // Windows raises a window when it is clicked.
+            #[cfg(windows)]
+            WindowEvent::Focused(true) => {
+                if let Ok(hwnd) = window.hwnd() {
+                    send_behind(hwnd.0 as isize);
+                }
+            }
+            _ => {}
         })
-        .run(tauri::generate_context!())
-        .expect("Captioned failed to start");
+        .build(tauri::generate_context!())
+        .expect("Captioned failed to start")
+        .run(|_app, _event| {
+            // Closing only hides the widget, so an exit without a code means Windows destroyed it
+            // along with the desktop, while Explorer was restarting. Start again.
+            #[cfg(windows)]
+            if let tauri::RunEvent::ExitRequested { code: None, .. } = _event {
+                for _ in 0..60 {
+                    if !desktop().is_null() {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(500));
+                }
+                _app.restart();
+            }
+        });
 }
