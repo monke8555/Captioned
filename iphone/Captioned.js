@@ -1,7 +1,7 @@
 // Captioned for iPhone: a Wikipedia picture with its accidentally profound caption, new every day.
 // Needs the free app Scriptable, 1.8 or newer. How to add it: https://github.com/monke8555/Captioned#iphone
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const AUTO_UPDATE = true; // change to false to keep this version
 const UPDATE = "https://github.com/monke8555/Captioned/releases/latest/download/Captioned.js";
 const SERVER = "https://captioned.omerhijazi.workers.dev";
@@ -95,6 +95,7 @@ const current = () => byId.get(state.history[state.at]);
 function act(action, id) {
   if (action === "next") return next();
   if (action === "back") { if (state.at > 0) state.at--; return; }
+  if (action === "here") { state.far = state.at; return; } // the next day carries on from this one
   if (action === "save") {
     const c = byId.get(id);
     if (isSaved(id)) state.saved = state.saved.filter((s) => s.id !== id);
@@ -167,9 +168,19 @@ async function draw(size) {
   text(words, c.caption, small ? 11 : wide ? 13 : 15, INK).lineLimit = small ? 2 : wide ? 5 : 4;
   if (small) { widget.url = c.article_link; return widget; } // no room for buttons
 
-  const article = words.addStack();
+  const title = words.addStack();
+  title.centerAlignContent();
+  const article = title.addStack();
   article.url = c.article_link;
   text(article, c.article, 12, LINK).lineLimit = 1;
+  if (state.at < state.far) {
+    title.addSpacer();
+    const here = title.addStack();
+    here.size = new Size(0, 26);
+    here.centerAlignContent();
+    text(here, "Continue from here", 12, LINK).lineLimit = 1;
+    here.setAction("Continue from here", { id: `here:${c.id}` });
+  }
   if (wide) words.addSpacer();
 
   const buttons = words.addStack();
@@ -232,6 +243,7 @@ async function showSaved() {
 findPlace();
 if (config.runsInWidget) {
   const [action, id] = (args.widgetAction?.id ?? "").split(":");
+  if (action === "here") act(action, id); // first, because a new day moves on from it
   // On a new day the widget moves on by itself, so a tap on Next shouldn't skip that caption.
   const isNewDay = state.day !== day && !["like", "dislike", "save"].includes(action);
   if (isNewDay) { state.day = day; state.at = state.far; next(); }

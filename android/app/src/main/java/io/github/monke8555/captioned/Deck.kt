@@ -30,6 +30,7 @@ class Deck(
 
     val current get() = history[at]
     val canGoBack get() = at > 0
+    val isBehind get() = at < far
 
     /** The caption [next] will show, chosen now so its picture can load early. */
     fun peek(): String {
@@ -55,6 +56,9 @@ class Deck(
     }
 
     fun back() { if (canGoBack) at-- }
+
+    /** Makes this the latest caption, so the next day carries on from here instead of after the skipped ones. */
+    fun continueHere() { far = at }
 
     /** Moves on to an unseen caption when the day has changed. Returns whether it moved. */
     fun newDay(today: String): Boolean {

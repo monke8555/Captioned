@@ -50,6 +50,7 @@ export class Deck {
 
   get current() { return this.byId.get(this.history[this.at]); }
   get canGoBack() { return this.at > 0; }
+  get isBehind() { return this.at < this.far; }
 
   /** The caption `next()` will show, chosen now so its picture can load early. */
   peek() {
@@ -75,6 +76,9 @@ export class Deck {
   }
 
   back() { if (this.canGoBack) this.at--; return this.current; }
+
+  /** Makes this the latest caption, so the next day carries on from here instead of after the skipped ones. */
+  continueHere() { this.far = this.at; }
 
   /** Moves on to an unseen caption when the day has changed. Returns whether it moved. */
   newDay(date) {

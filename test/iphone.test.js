@@ -78,6 +78,19 @@ test("next, back and the next day never repeat", async () => {
   assert.equal((await p.run()).caption, c);
 });
 
+test("continuing from an earlier caption brings the skipped one back", async () => {
+  const p = phone();
+  await p.run();
+  const skipped = (await p.tap("next")).caption;
+  const behind = await p.tap("back");
+  const button = behind.actions.find((a) => a.startsWith("here"));
+  assert.ok(button);
+  p.day = 2; // tapped after midnight, before the widget moved on
+  const moved = await p.run(button);
+  assert.equal(moved.caption, skipped);
+  assert.ok(!moved.actions.some((a) => a.startsWith("here")));
+});
+
 test("sends likes and saves, also after being offline", async () => {
   const p = phone();
   await p.tap("like");

@@ -62,6 +62,7 @@ class State private constructor(context: Context) {
     val current @Synchronized get() = captions.getValue(deck.current)
     val upcoming @Synchronized get() = captions.getValue(deck.peek()).also { keep() }
     val canGoBack @Synchronized get() = deck.canGoBack
+    val isBehind @Synchronized get() = deck.isBehind
     val savedList @Synchronized get() = saved.toList()
 
     @Synchronized fun isSaved(id: String) = saved.any { it.id == id }
@@ -69,6 +70,7 @@ class State private constructor(context: Context) {
 
     @Synchronized fun next() { deck.next(); keep() }
     @Synchronized fun back() { deck.back(); keep() }
+    @Synchronized fun continueHere() { deck.continueHere(); keep() }
     @Synchronized fun newDay() = deck.newDay(LocalDate.now().toString()).also { keep() }
 
     /** Pressing the same thumb again takes the vote back. */

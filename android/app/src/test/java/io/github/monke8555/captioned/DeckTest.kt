@@ -38,6 +38,20 @@ class DeckTest {
         assertFalse(again.current in listOf(a, b))
     }
 
+    @Test fun continuingFromAnEarlierCaptionBringsTheSkippedOnesBack() {
+        val deck = Deck(ids(20))
+        deck.newDay("1")
+        deck.next()
+        val skipped = deck.current
+        deck.next(); deck.back(); deck.back()
+        assertTrue(deck.isBehind)
+        deck.continueHere()
+        assertFalse(deck.isBehind)
+        val again = deck.reopened(ids(20))
+        again.newDay("2")
+        assertEquals(skipped, again.current)
+    }
+
     @Test fun givesGifFramesTimeOnlyWhenTheyHaveNone() {
         fun frame(delay: Int) = byteArrayOf(0x21, 0xF9.toByte(), 4, 0, delay.toByte(), 0, 0, 0)
         assertArrayEquals(frame(10) + frame(3), withDelays(frame(0) + frame(3)))

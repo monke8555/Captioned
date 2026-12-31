@@ -67,6 +67,7 @@ button:disabled { opacity: .35; cursor: default; background: none; }
 .link:hover { background: none; text-decoration: underline; }
 footer span { flex: 1; }
 .text { padding: 6px 8px; flex-shrink: 0; }
+#here { flex-shrink: 1; padding: 0 6px; min-height: 32px; line-height: 1.15; color: var(--link); }
 .icon { width: 32px; height: 32px; padding: 6px; flex-shrink: 0; }
 .icon svg { display: block; width: 20px; height: 20px; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

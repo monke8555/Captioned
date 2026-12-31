@@ -1,7 +1,7 @@
 A widget that shows Wikipedia pictures with their accidentally profound captions.
 
 - 1,742 hand-checked captions, with a new one every day
-- Move to the next one whenever you like
+- Move to the next one whenever you like, or go back and press **Continue from here** to carry on from an earlier one
 - Like, dislike and save captions
 - The captions now improve by themselves, without a new version
 - Updates itself from now on, on every system

@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 private const val NEXT = "next"
 private const val BACK = "back"
+private const val HERE = "here"
 private const val LIKE = "like"
 private const val DISLIKE = "dislike"
 private const val SAVE = "save"
@@ -36,6 +37,7 @@ class CaptionWidget : AppWidgetProvider() {
                 DISLIKE -> state.vote(id!!, -1)
                 SAVE -> state.toggleSaved(id!!)
                 BACK -> state.back()
+                HERE -> { state.continueHere(); state.newDay() }
                 NEXT -> if (!state.newDay()) state.next()
                 else -> state.newDay()
             }
@@ -110,12 +112,13 @@ class CaptionWidget : AppWidgetProvider() {
             views.setImageViewResource(R.id.save, if (saved) R.drawable.ic_save_on else R.drawable.ic_save)
             views.setContentDescription(R.id.save, context.getString(if (saved) R.string.unsave else R.string.save))
             views.setInt(R.id.back, "setImageAlpha", if (state.canGoBack) 255 else 90)
+            views.setViewVisibility(R.id.here, if (state.isBehind) View.VISIBLE else View.GONE)
 
             val open = Intent(context, MainActivity::class.java)
             views.setOnClickPendingIntent(R.id.picture, PendingIntent.getActivity(context, 0, open, FLAGS))
             views.setOnClickPendingIntent(R.id.frames, PendingIntent.getActivity(context, 0, open, FLAGS))
             views.setOnClickPendingIntent(R.id.article, PendingIntent.getActivity(context, 1, articleIntent(c), FLAGS))
-            for ((view, action) in listOf(R.id.like to LIKE, R.id.dislike to DISLIKE, R.id.save to SAVE, R.id.back to BACK, R.id.next to NEXT, R.id.problem to REFRESH)) {
+            for ((view, action) in listOf(R.id.like to LIKE, R.id.dislike to DISLIKE, R.id.save to SAVE, R.id.back to BACK, R.id.here to HERE, R.id.next to NEXT, R.id.problem to REFRESH)) {
                 views.setOnClickPendingIntent(view, broadcast(context, action, c.id))
             }
             AppWidgetManager.getInstance(context).updateAppWidget(ComponentName(context, CaptionWidget::class.java), views)

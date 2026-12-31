@@ -55,6 +55,20 @@ test("keeps the place after a restart, and moves on to an unseen caption on a ne
   assert.ok(![a, b].includes(again.current));
 });
 
+test("continuing from an earlier caption brings the skipped ones back, also after a restart", () => {
+  const captions = list(20), deck = new Deck(captions);
+  deck.newDay(new Date(2027, 0, 1));
+  assert.equal(deck.isBehind, false);
+  const skipped = deck.next();
+  deck.next(); deck.back(); deck.back();
+  assert.equal(deck.isBehind, true);
+  deck.continueHere();
+  assert.equal(deck.isBehind, false);
+  const again = new Deck(captions, JSON.parse(JSON.stringify(deck)));
+  again.newDay(new Date(2027, 0, 2));
+  assert.equal(again.current, skipped);
+});
+
 test("survives captions being removed from the list", () => {
   const deck = new Deck(list(5));
   deck.next(); deck.next();

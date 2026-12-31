@@ -38,6 +38,7 @@ class MainActivity : Activity() {
         top.findViewById<TextView>(R.id.caption).maxLines = Int.MAX_VALUE
         click(R.id.next) { state.next() }
         click(R.id.back) { state.back() }
+        click(R.id.here) { state.continueHere() }
         click(R.id.like) { state.vote(state.current.id, 1) }
         click(R.id.dislike) { state.vote(state.current.id, -1) }
         click(R.id.save) { state.toggleSaved(state.current.id); listSaved() }
@@ -131,6 +132,7 @@ class MainActivity : Activity() {
         top.findViewById<ImageView>(R.id.dislike).setImageResource(if (vote == -1) R.drawable.ic_dislike_on else R.drawable.ic_dislike)
         paintSave(top.findViewById(R.id.save), c)
         top.findViewById<ImageView>(R.id.back).apply { isEnabled = state.canGoBack; imageAlpha = if (isEnabled) 255 else 90 }
+        top.findViewById<View>(R.id.here).visibility = if (state.isBehind) View.VISIBLE else View.GONE
         val problem = top.findViewById<View>(R.id.problem)
         problem.visibility = View.GONE
         picture(top.findViewById(R.id.picture), c) { problem.visibility = View.VISIBLE }
