@@ -6,7 +6,7 @@ import java.io.File
 
 class DeckTest {
     private fun ids(n: Int) = List(n) { "i$it" }
-    private fun Deck.reopened(ids: List<String>) = Deck(ids, history.toList(), at, far, day)
+    private fun Deck.reopened(ids: List<String>) = Deck(ids, history.toList(), at, day)
 
     @Test fun readsEveryShippedCaption() {
         val all = parseCsv(File("../../src/captions.csv").readText())
@@ -24,32 +24,21 @@ class DeckTest {
         assertNotEquals(seen.last(), deck.current)
     }
 
-    @Test fun keepsThePlaceAndMovesToAnUnseenCaptionOnANewDay() {
+    @Test fun keepsThePlaceAndCarriesOnFromThereOnANewDay() {
         val deck = Deck(ids(20))
         deck.newDay("1")
-        val a = deck.current
+        deck.next(); deck.next()
+        val c = deck.current
         deck.next()
-        val b = deck.current
+        val d = deck.current
         deck.back()
         val again = deck.reopened(ids(20))
-        assertEquals(a, again.current)
+        assertEquals(c, again.current)
         assertFalse(again.newDay("1"))
         assertTrue(again.newDay("2"))
-        assertFalse(again.current in listOf(a, b))
-    }
-
-    @Test fun continuingFromAnEarlierCaptionBringsTheSkippedOnesBack() {
-        val deck = Deck(ids(20))
-        deck.newDay("1")
-        deck.next()
-        val skipped = deck.current
-        deck.next(); deck.back(); deck.back()
-        assertTrue(deck.isBehind)
-        deck.continueHere()
-        assertFalse(deck.isBehind)
-        val again = deck.reopened(ids(20))
-        again.newDay("2")
-        assertEquals(skipped, again.current)
+        assertEquals(d, again.current)
+        again.newDay("3")
+        assertEquals(4, again.history.indexOf(again.current)) // one it hasn't shown yet
     }
 
     @Test fun givesGifFramesTimeOnlyWhenTheyHaveNone() {

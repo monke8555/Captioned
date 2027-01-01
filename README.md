@@ -34,7 +34,6 @@ On a computer:
 | | |
 |---|---|
 | Next or previous caption | The arrows, or <kbd>→</kbd> and <kbd>←</kbd> |
-| Make an earlier caption your latest one | Go back to it and press **Continue from here**, or <kbd>C</kbd> |
 | Like or dislike one | The thumbs, or <kbd>L</kbd> and <kbd>D</kbd> |
 | Save one for later | The bookmark, or <kbd>S</kbd> |
 | See the ones you saved | **View saved** |

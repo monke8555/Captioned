@@ -55,7 +55,6 @@ function show() {
   $("image").alt = c.caption;
   $("article").textContent = c.article;
   $("back").disabled = !deck.canGoBack;
-  $("here").hidden = !deck.isBehind;
   paintSave($("save"), c);
   paintVotes();
   loadPicture();
@@ -72,13 +71,11 @@ $("image").onerror = () => {
 
 const next = () => { deck.next(); show(); };
 const back = () => { if (deck.canGoBack) { deck.back(); show(); } };
-const here = () => { deck.continueHere(); $("here").hidden = true; disk.set("deck", deck.toJSON()); };
 const save = () => { toggleSaved(deck.current); paintSave($("save"), deck.current); };
 const vote = (v) => { reactions.vote(deck.current.id, v); paintVotes(); };
 
 $("next").onclick = next;
 $("back").onclick = back;
-$("here").onclick = here;
 $("save").onclick = save;
 $("like").onclick = () => vote(1);
 $("dislike").onclick = () => vote(-1);
@@ -125,7 +122,6 @@ addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") next();
   else if (e.key === "ArrowLeft") back();
   else if (e.repeat) return;
-  else if (e.key === "c") here();
   else if (e.key === "s") save();
   else if (e.key === "l") vote(1);
   else if (e.key === "d") vote(-1);

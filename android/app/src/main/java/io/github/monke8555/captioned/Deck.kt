@@ -10,7 +10,6 @@ class Deck(
     ids: Collection<String>,
     history: List<String> = emptyList(),
     at: Int = -1,
-    far: Int = -1,
     day: String = "",
     private val random: Random = Random,
 ) {
@@ -18,19 +17,16 @@ class Deck(
     val history = history.filter { it in this.ids }.toMutableList()
     var at = place(history, at)
         private set
-    var far = maxOf(this.at, place(history, far))
-        private set
     var day = day
         private set
 
     init { if (this.at < 0) next() }
 
-    /** If earlier captions have left the list, the positions move back with them. */
+    /** If earlier captions have left the list, the place moves back with them. */
     private fun place(before: List<String>, i: Int) = before.take(i + 1).count { it in ids } - 1
 
     val current get() = history[at]
     val canGoBack get() = at > 0
-    val isBehind get() = at < far
 
     /** The caption [next] will show, chosen now so its picture can load early. */
     fun peek(): String {
@@ -41,7 +37,6 @@ class Deck(
                 history.clear()
                 if (last != null) history += last
                 at = history.size - 1
-                far = at
                 left = if (ids.size > 1) ids - setOfNotNull(last) else ids
             }
             history += left.random(random)
@@ -52,19 +47,15 @@ class Deck(
     fun next() {
         peek()
         at++
-        far = maxOf(far, at)
     }
 
     fun back() { if (canGoBack) at-- }
 
-    /** Makes this the latest caption, so the next day carries on from here instead of after the skipped ones. */
-    fun continueHere() { far = at }
-
-    /** Moves on to an unseen caption when the day has changed. Returns whether it moved. */
+    /** Moves on from the current caption when the day has changed. Returns whether it moved. */
     fun newDay(today: String): Boolean {
         val moved = day != "" && day != today
         day = today
-        if (moved) { at = far; next() }
+        if (moved) next()
         return moved
     }
 }

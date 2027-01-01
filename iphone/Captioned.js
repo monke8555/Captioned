@@ -1,7 +1,7 @@
 // Captioned for iPhone: a Wikipedia picture with its accidentally profound caption, new every day.
 // Needs the free app Scriptable, 1.8 or newer. How to add it: https://github.com/monke8555/Captioned#iphone
 
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 const AUTO_UPDATE = true; // change to false to keep this version
 const UPDATE = "https://github.com/monke8555/Captioned/releases/latest/download/Captioned.js";
 const SERVER = "https://captioned.omerhijazi.workers.dev";
@@ -18,7 +18,7 @@ const write = (name, data) => files.writeString(files.joinPath(folder, name), JS
 
 const day = new Date().toDateString();
 const state = {
-  history: [], at: -1, far: -1, day, saved: [], votes: {}, waiting: [], device: UUID.string().toLowerCase(),
+  history: [], at: -1, day, saved: [], votes: {}, waiting: [], device: UUID.string().toLowerCase(),
   ...read("state.json"),
 };
 const keep = () => write("state.json", state);
@@ -54,20 +54,20 @@ function peek() {
     if (!left.length) {
       const last = state.history[state.at];
       state.history = last ? [last] : [];
-      state.at = state.far = state.history.length - 1;
+      state.at = state.history.length - 1;
       left = [...byId.keys()].filter((id) => id !== last);
     }
     state.history.push(left[Math.floor(Math.random() * left.length)]);
   }
   return byId.get(state.history[state.at + 1]);
 }
-function next() { peek(); state.at++; state.far = Math.max(state.far, state.at); }
+function next() { peek(); state.at++; }
 
 /** If captions have left the list, the place moves back with them. */
 function findPlace() {
-  const before = state.history, place = (i) => before.slice(0, i + 1).filter((id) => byId.has(id)).length - 1;
-  state.history = before.filter((id) => byId.has(id));
-  [state.at, state.far] = [place(state.at), Math.max(place(state.at), place(state.far))];
+  const isListed = (id) => byId.has(id);
+  state.at = state.history.slice(0, state.at + 1).filter(isListed).length - 1;
+  state.history = state.history.filter(isListed);
   if (state.at < 0) next();
 }
 
@@ -95,7 +95,6 @@ const current = () => byId.get(state.history[state.at]);
 function act(action, id) {
   if (action === "next") return next();
   if (action === "back") { if (state.at > 0) state.at--; return; }
-  if (action === "here") { state.far = state.at; return; } // the next day carries on from this one
   if (action === "save") {
     const c = byId.get(id);
     if (isSaved(id)) state.saved = state.saved.filter((s) => s.id !== id);
@@ -168,19 +167,9 @@ async function draw(size) {
   text(words, c.caption, small ? 11 : wide ? 13 : 15, INK).lineLimit = small ? 2 : wide ? 5 : 4;
   if (small) { widget.url = c.article_link; return widget; } // no room for buttons
 
-  const title = words.addStack();
-  title.centerAlignContent();
-  const article = title.addStack();
+  const article = words.addStack();
   article.url = c.article_link;
   text(article, c.article, 12, LINK).lineLimit = 1;
-  if (state.at < state.far) {
-    title.addSpacer();
-    const here = title.addStack();
-    here.size = new Size(0, 26);
-    here.centerAlignContent();
-    text(here, "Continue from here", 12, LINK).lineLimit = 1;
-    here.setAction("Continue from here", { id: `here:${c.id}` });
-  }
   if (wide) words.addSpacer();
 
   const buttons = words.addStack();
@@ -243,10 +232,9 @@ async function showSaved() {
 findPlace();
 if (config.runsInWidget) {
   const [action, id] = (args.widgetAction?.id ?? "").split(":");
-  if (action === "here") act(action, id); // first, because a new day moves on from it
   // On a new day the widget moves on by itself, so a tap on Next shouldn't skip that caption.
   const isNewDay = state.day !== day && !["like", "dislike", "save"].includes(action);
-  if (isNewDay) { state.day = day; state.at = state.far; next(); }
+  if (isNewDay) { state.day = day; next(); }
   if (action && !(isNewDay && action === "next")) act(action, id);
   keep();
   Script.setWidget(await draw(config.widgetFamily));

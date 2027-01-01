@@ -42,31 +42,20 @@ test("back and next retrace the same captions", () => {
   assert.equal(deck.next(), c);
 });
 
-test("keeps the place after a restart, and moves on to an unseen caption on a new day", () => {
+test("keeps the place after a restart, and carries on from there on a new day", () => {
   const captions = list(20);
   const first = new Deck(captions);
   first.newDay(new Date(2027, 0, 1));
-  const a = first.current, b = first.next();
+  first.next();
+  const c = first.next(), d = first.next();
   first.back();
   const again = new Deck(captions, JSON.parse(JSON.stringify(first)));
-  assert.equal(again.current, a);
+  assert.equal(again.current, c);
   assert.equal(again.newDay(new Date(2027, 0, 1)), false);
   assert.equal(again.newDay(new Date(2027, 0, 2)), true);
-  assert.ok(![a, b].includes(again.current));
-});
-
-test("continuing from an earlier caption brings the skipped ones back, also after a restart", () => {
-  const captions = list(20), deck = new Deck(captions);
-  deck.newDay(new Date(2027, 0, 1));
-  assert.equal(deck.isBehind, false);
-  const skipped = deck.next();
-  deck.next(); deck.back(); deck.back();
-  assert.equal(deck.isBehind, true);
-  deck.continueHere();
-  assert.equal(deck.isBehind, false);
-  const again = new Deck(captions, JSON.parse(JSON.stringify(deck)));
-  again.newDay(new Date(2027, 0, 2));
-  assert.equal(again.current, skipped);
+  assert.equal(again.current, d);
+  again.newDay(new Date(2027, 0, 3));
+  assert.equal(again.history.indexOf(again.current.id), 4); // one it hasn't shown yet
 });
 
 test("survives captions being removed from the list", () => {

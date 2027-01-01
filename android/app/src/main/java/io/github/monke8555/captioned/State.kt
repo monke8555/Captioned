@@ -48,7 +48,7 @@ class State private constructor(context: Context) {
             val csv = context.assets.open("captions.csv").bufferedReader().use { it.readText() }
             captions = parseCsv(csv).map { Caption(JSONObject(it)) }.associateBy { it.id }
         }
-        deck = Deck(captions.keys, kept.list("history") { getString(it) }, kept.optInt("at", -1), kept.optInt("far", -1), kept.optString("day"))
+        deck = Deck(captions.keys, kept.list("history") { getString(it) }, kept.optInt("at", -1), kept.optString("day"))
     }
 
     private fun use(list: JSONObject): Boolean {
@@ -62,7 +62,6 @@ class State private constructor(context: Context) {
     val current @Synchronized get() = captions.getValue(deck.current)
     val upcoming @Synchronized get() = captions.getValue(deck.peek()).also { keep() }
     val canGoBack @Synchronized get() = deck.canGoBack
-    val isBehind @Synchronized get() = deck.isBehind
     val savedList @Synchronized get() = saved.toList()
 
     @Synchronized fun isSaved(id: String) = saved.any { it.id == id }
@@ -70,7 +69,6 @@ class State private constructor(context: Context) {
 
     @Synchronized fun next() { deck.next(); keep() }
     @Synchronized fun back() { deck.back(); keep() }
-    @Synchronized fun continueHere() { deck.continueHere(); keep() }
     @Synchronized fun newDay() = deck.newDay(LocalDate.now().toString()).also { keep() }
 
     /** Pressing the same thumb again takes the vote back. */
@@ -87,7 +85,7 @@ class State private constructor(context: Context) {
     }
 
     private fun keep() {
-        kept.put("history", JSONArray(deck.history)).put("at", deck.at).put("far", deck.far).put("day", deck.day)
+        kept.put("history", JSONArray(deck.history)).put("at", deck.at).put("day", deck.day)
             .put("saved", JSONArray(saved.map { it.json })).put("votes", votes)
             .put("waiting", JSONArray(waiting)).put("device", device)
         prefs.edit().putString("state", kept.toString()).apply()
@@ -117,7 +115,7 @@ class State private constructor(context: Context) {
         val fresh = File(listFile.path + ".new")
         fresh.writeText(text)
         fresh.renameTo(listFile)
-        deck = Deck(captions.keys, deck.history, deck.at, deck.far, deck.day)
+        deck = Deck(captions.keys, deck.history, deck.at, deck.day)
         keep()
     }
 
