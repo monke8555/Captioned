@@ -4,7 +4,8 @@ A widget that shows Wikipedia pictures with their accidentally profound captions
 - Move to the next one whenever you like
 - Like, dislike and save captions
 - The captions now improve by themselves, without a new version
-- Updates itself from now on, on every system
+- Updates itself on every system, and the Android app has a button to check for updates
+- Pictures in the Android widget load again by themselves, also with battery saver on
 - GIFs move, also in the Android widget
 - Remembers your place and what you have seen
 - Light and dark, matching your system

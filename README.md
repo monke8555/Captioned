@@ -50,7 +50,7 @@ The widget sits on the desktop behind your other windows, and remembers its plac
 Captioned updates itself without asking:
 
 - **Windows, Mac and the Linux AppImage**: always, unless you turn off **Update automatically** in the tray menu. The `.deb` can't, so install new versions yourself.
-- **Android 12 or newer**: after you allow it once. The app asks the first time you open it. Older versions show a button when there is an update.
+- **Android 12 or newer**: after you allow it once. The app asks the first time you open it. On any version you can also open the app and press **Check for updates**.
 - **iPhone**: the script replaces itself. Change `AUTO_UPDATE` at the top to `false` to stop that.
 
 ## What it sends

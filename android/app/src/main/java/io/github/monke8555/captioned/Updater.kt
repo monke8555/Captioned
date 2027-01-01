@@ -22,20 +22,21 @@ object Updater {
     fun canBeSilent() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     fun isSilent(context: Context) = canBeSilent() && context.packageManager.canRequestPackageInstalls()
 
-    /** Not for the main thread. */
-    @Synchronized fun check(context: Context) {
-        if (System.currentTimeMillis() - checked >= CHECK_EVERY) runCatching {
+    /** Checks every few hours, or [now]. Returns whether that worked. Not for the main thread. */
+    @Synchronized fun check(context: Context, now: Boolean = false): Boolean {
+        val check = if (!now && System.currentTimeMillis() - checked < CHECK_EVERY) Result.success(Unit) else runCatching {
             val latest = connect("${BuildConfig.UPDATES}/latest.json").inputStream.bufferedReader().use { it.readText() }
             available = JSONObject(latest).getString("version").takeIf { isNewer(it, BuildConfig.VERSION_NAME) }
             checked = System.currentTimeMillis()
         }
         // Updating closes the app, so wait until nobody is looking at it.
         if (available != null && isSilent(context) && !MainActivity.isOpen) install(context)
+        return check.isSuccess
     }
 
-    /** Not for the main thread. */
+    /** Returns whether Android got the update to install. Not for the main thread. */
     fun install(context: Context) = runCatching {
-        val version = available ?: return@runCatching
+        val version = available!!
         val installer = context.packageManager.packageInstaller
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = SessionParams(SessionParams.MODE_FULL_INSTALL)
@@ -51,7 +52,7 @@ object Updater {
             val result = Intent(context, UpdateResult::class.java)
             session.commit(PendingIntent.getBroadcast(context, id, result, mutable).intentSender)
         }
-    }
+    }.isSuccess
 }
 
 fun isNewer(version: String, than: String): Boolean {

@@ -9,7 +9,11 @@ import android.graphics.Movie
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.util.Log
 import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.sqrt
 
 private const val KEEP = 60
@@ -21,23 +25,26 @@ class Frames(val pictures: List<Bitmap>, val interval: Int)
 
 /** Pictures come from Wikipedia. The latest ones are kept, so they show at once and also offline. */
 object Pictures {
+    private val network = Executors.newCachedThreadPool()
+
     private fun file(context: Context, c: Caption) =
         File(File(context.cacheDir, "pictures").apply { mkdirs() }, "${c.id}-${c.imageLink.hashCode()}")
 
     fun cached(context: Context, c: Caption): Bitmap? =
         file(context, c).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
 
-    /** Downloads the picture unless it is here already. Not for the main thread. */
-    fun load(context: Context, c: Caption): Bitmap? = cached(context, c) ?: runCatching {
-        val connection = connect(c.imageLink)
-        val bytes = connection.inputStream.use { it.readBytes() }
+    /** Downloads the picture unless it is here already, for at most [limit] seconds. Not for the main thread. */
+    fun load(context: Context, c: Caption, limit: Long = 20): Bitmap? = cached(context, c) ?: runCatching {
+        // Without a connection even finding Wikipedia's address can take minutes, so limit all of it together.
+        val download = network.submit(Callable { connect(c.imageLink).inputStream.use { it.readBytes() } })
+        val bytes = try { download.get(limit, TimeUnit.SECONDS) } finally { download.cancel(true) }
         val picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
         if (picture != null) {
             file(context, c).writeBytes(bytes)
             file(context, c).parentFile?.listFiles()?.sortedByDescending { it.lastModified() }?.drop(KEEP)?.forEach { it.delete() }
         }
         picture
-    }.getOrNull()
+    }.onFailure { Log.w("Captioned", "No picture for ${c.id}: $it") }.getOrNull()
 
     /** The same picture for the app itself, where a GIF plays as it is. */
     fun loadMoving(context: Context, c: Caption): Drawable? {

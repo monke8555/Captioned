@@ -22,8 +22,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
+        android:text="@string/auto_update"
         android:textAllCaps="false"
         android:visibility="gone" />
+
+    <Button
+        android:id="@+id/update"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/check"
+        android:textAllCaps="false" />
 
     <TextView
         android:layout_width="match_parent"

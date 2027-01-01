@@ -15,6 +15,11 @@
     <string name="not_now">Not now</string>
     <string name="auto_update">Turn on automatic updates</string>
     <string name="update_to">Update to %s</string>
+    <string name="check">Check for updates</string>
+    <string name="checking">Checking…</string>
+    <string name="updating">Updating to %s. The app will close.</string>
+    <string name="newest">You have the newest version, %s</string>
+    <string name="check_failed">Couldn\'t update. Tap to try again.</string>
     <string name="saved">Saved</string>
     <string name="empty">Nothing saved yet. Press the bookmark under a caption to keep it here.</string>
 </resources>

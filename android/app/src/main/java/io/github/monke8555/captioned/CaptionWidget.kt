@@ -9,11 +9,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.RemoteViews
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val NEXT = "next"
@@ -22,6 +25,7 @@ private const val LIKE = "like"
 private const val DISLIKE = "dislike"
 private const val SAVE = "save"
 private const val REFRESH = "refresh"
+private const val RETRIES = 5
 
 class CaptionWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -29,7 +33,10 @@ class CaptionWidget : AppWidgetProvider() {
         if (action == AppWidgetManager.ACTION_APPWIDGET_DELETED || action == AppWidgetManager.ACTION_APPWIDGET_DISABLED) return
         val id = intent.getStringExtra("id")
         val result = goAsync()
-        run(context.applicationContext, result::finish) { state ->
+        val isOver = AtomicBoolean()
+        val finish = { if (!isOver.getAndSet(true)) result.finish() }
+        Handler(Looper.getMainLooper()).postDelayed(finish, 8000) // after 10 seconds Android would stop the app
+        run(context.applicationContext, finish) { state ->
             when (action) {
                 // The buttons act on the caption they were drawn with.
                 LIKE -> state.vote(id!!, 1)
@@ -49,13 +56,20 @@ class CaptionWidget : AppWidgetProvider() {
         /** Redraws the widgets after a change made in the app. */
         fun refresh(context: Context) = run(context.applicationContext, {}) {}
 
+        /** Tries again for a picture that didn't load. */
+        fun retry(context: Context, done: (loaded: Boolean) -> Unit) {
+            val app = context.applicationContext
+            run(app, { done(Pictures.cached(app, State.get(app).current) != null) }, isRetry = true) {}
+        }
+
         fun exists(context: Context) =
             AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, CaptionWidget::class.java)).isNotEmpty()
 
-        private fun run(context: Context, done: () -> Unit, change: (State) -> Unit) {
+        private fun run(context: Context, done: () -> Unit, isRetry: Boolean = false, change: (State) -> Unit) {
             queued.incrementAndGet()
             worker.execute {
                 val isLast = { queued.get() == 1 }
+                val limit = if (isRetry) 20L else 6L // a job has the time that a tap doesn't
                 try {
                     val state = State.get(context)
                     change(state)
@@ -65,19 +79,29 @@ class CaptionWidget : AppWidgetProvider() {
                         draw(context, state, cached, failed = false)
                         // When someone taps through quickly, only the last picture is worth loading.
                         if (cached == null && isLast()) {
-                            val picture = Pictures.load(context, shown)
+                            var picture = Pictures.load(context, shown, limit)
+                            // Android can take a few seconds to let a job onto the internet.
+                            for (i in 1..RETRIES) {
+                                if (picture != null || !isRetry || !isLast()) break
+                                Thread.sleep(2000)
+                                picture = Pictures.load(context, shown, limit)
+                            }
                             draw(context, state, picture, failed = picture == null)
                         }
                         wakeAtMidnight(context)
                     }
-                    if (isLast()) {
+                    if (isLast() && exists(context) && Pictures.cached(context, state.current) == null) {
+                        // There is no connection, so nothing else would work either.
+                        if (!isRetry) PictureJob.schedule(context)
+                    } else if (isLast()) {
                         val before = state.current
                         state.sync()
                         if (state.current !== before && exists(context)) {
                             val picture = Pictures.load(context, state.current)
                             draw(context, state, picture, failed = picture == null)
                         }
-                        Pictures.load(context, state.upcoming) // so Next is instant
+                        val next = Pictures.load(context, state.upcoming, limit) // so Next is instant
+                        if (next == null && !isRetry && exists(context)) PictureJob.schedule(context)
                         Updater.check(context)
                     }
                 } finally {

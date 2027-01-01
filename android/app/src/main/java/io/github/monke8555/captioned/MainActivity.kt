@@ -42,6 +42,7 @@ class MainActivity : Activity() {
         click(R.id.dislike) { state.vote(state.current.id, -1) }
         click(R.id.save) { state.toggleSaved(state.current.id); listSaved() }
         click(R.id.problem) {}
+        top.findViewById<View>(R.id.update).setOnClickListener { update(it as Button) }
         top.findViewById<View>(R.id.article).setOnClickListener { openArticle(state.current) }
         top.findViewById<View>(R.id.add).setOnClickListener {
             getSystemService(AppWidgetManager::class.java)
@@ -59,7 +60,7 @@ class MainActivity : Activity() {
         showUpdates()
         loader.execute {
             Updater.check(applicationContext)
-            runOnUiThread { showUpdates() }
+            runOnUiThread { if (top.findViewById<View>(R.id.update).isEnabled) showUpdates() }
         }
         CaptionWidget.refresh(this)
         askAboutUpdates()
@@ -92,17 +93,32 @@ class MainActivity : Activity() {
     private fun openUpdatePermission() =
         startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
 
-    /** Offers silent updates while they are off. Where Android can't do that, offers each update. */
+    /** Offers silent updates while they are off, and a check at any time. */
     private fun showUpdates() {
-        val button = top.findViewById<Button>(R.id.updates)
-        val version = Updater.available
-        button.visibility = if (Updater.isSilent(this) || (!Updater.canBeSilent() && version == null)) View.GONE else View.VISIBLE
-        if (Updater.canBeSilent()) {
-            button.text = getString(R.string.auto_update)
-            button.setOnClickListener { openUpdatePermission() }
-        } else if (version != null) {
-            button.text = getString(R.string.update_to, version)
-            button.setOnClickListener { loader.execute { Updater.install(applicationContext) } }
+        top.findViewById<View>(R.id.updates).apply {
+            visibility = if (Updater.canBeSilent() && !Updater.isSilent(context)) View.VISIBLE else View.GONE
+            setOnClickListener { openUpdatePermission() }
+        }
+        top.findViewById<Button>(R.id.update).apply {
+            isEnabled = true
+            text = Updater.available?.let { getString(R.string.update_to, it) } ?: getString(R.string.check)
+        }
+    }
+
+    /** Looks for a newer version and installs it right away. */
+    private fun update(button: Button) {
+        button.isEnabled = false
+        button.setText(R.string.checking)
+        loader.execute {
+            val checked = Updater.check(applicationContext, now = true)
+            val version = Updater.available
+            if (checked && version != null) runOnUiThread { button.text = getString(R.string.updating, version) }
+            val worked = checked && (version == null || Updater.install(applicationContext))
+            if (worked && version != null) return@execute // Android closes the app, or asks first
+            runOnUiThread {
+                button.isEnabled = true
+                button.text = if (worked) getString(R.string.newest, BuildConfig.VERSION_NAME) else getString(R.string.check_failed)
+            }
         }
     }
 

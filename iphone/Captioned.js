@@ -1,7 +1,7 @@
 // Captioned for iPhone: a Wikipedia picture with its accidentally profound caption, new every day.
 // Needs the free app Scriptable, 1.8 or newer. How to add it: https://github.com/monke8555/Captioned#iphone
 
-const VERSION = "1.2.1";
+const VERSION = "1.3.0";
 const AUTO_UPDATE = true; // change to false to keep this version
 const UPDATE = "https://github.com/monke8555/Captioned/releases/latest/download/Captioned.js";
 const SERVER = "https://captioned.omerhijazi.workers.dev";
